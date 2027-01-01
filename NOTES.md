@@ -59,4 +59,5 @@ Floating-point rounding in averages `avg` is calculated as `sum / count` using s
 
 ## References
 
-- [Deep dive](DEEPDIVE.md): why a device's lateness cutoff never moves back, with a walkthrough and a test that protects it.
+- [Deep dive](docs/DEEPDIVE.md): why a device's lateness cutoff never moves back, with a walkthrough and a test that protects it.
+- [Streaming](docs/streaming.md): when `createStream` closes a window, what bounds its memory, and the known limit.
