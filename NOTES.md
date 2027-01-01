@@ -18,7 +18,7 @@ I’ll preserve the input and the existing API, check the README for rules the t
 
 ## AI use
 
-- **ChatGPT:** I used it to review the exercise requirements and draft the original `summarize.ts`, which I committed with only formatting changes.
+- **ChatGPT:** I used it to review the exercise requirements and draft the original `summarize.ts`, which I committed with only formatting changes. I also used it to understand the streaming requirements and draft the p95 deferral in `docs/SKIPPED.md`.
 - **Claude Code, Tier 1:** I used it mainly as a reviewer. It checked `summarize` against an independent reference implementation (520 generated and random datasets, no mismatches) and proposed four tests for rules the supplied suite misses, each confirmed by introducing a matching bug.
 - **Claude Code, Tier 2:** It wrote `createStream`, `detectGaps`, the tests for both, and the shared rules in `src/accept.ts`, and changed `summarize` to use them. I reviewed its proposals and code before it committed them.
 
