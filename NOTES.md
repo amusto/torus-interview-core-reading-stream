@@ -72,6 +72,23 @@ Floating-point rounding in averages `avg` is calculated as `sum / count` using s
 
 ---
 
+## How I tested
+
+- **Handwritten tests** cover each rule and its exact boundaries.
+- **Generated data** (`scripts/generate.ts`) checks that `createStream` matches `summarize` across 20 seeds and 3 configs, and that its memory doesn't grow over 1,000 minutes.
+- **A one-off run outside the test suite** processed 1.8 million generated readings. Streaming matched `summarize`, and each function took under 2 seconds on my laptop.
+
+To try a larger dataset:
+
+```sh
+node scripts/generate.ts --seed 7 --devices 50 --minutes 60 > data/big.json
+node src/cli.ts data/big.json
+```
+
+The CLI runs `summarize` only. Generated files in `data/` are ignored by Git.
+
+---
+
 ## References
 
 - [Deep dive](docs/DEEPDIVE.md): why a device's lateness cutoff never moves back, where the rule is applied, and a test that protects it.
