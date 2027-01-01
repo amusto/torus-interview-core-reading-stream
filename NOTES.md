@@ -94,4 +94,4 @@ The CLI runs `summarize` only. Generated files in `data/` are ignored by Git.
 - [Deep dive](docs/DEEPDIVE.md): why a device's lateness cutoff never moves back, where the rule is applied, and a test that protects it.
 - [Streaming](docs/STREAMING.md): when `createStream` closes a window, what bounds its memory, and the known limit.
 - [Questions](docs/QUESTIONS.md): whether the lateness limit should change, change while running, or be set in the environment.
-- [Skipped and next steps](docs/SKIPPED.md): why I deferred Tier 3 (p95), how I'd approach it, and what I'd improve in streaming.
+- [Skipped and next steps](docs/SKIPPED.md): why I deferred Tier 3 (p95), how I'd approach it, and my preferred next step: treat the failed device as a detected anomaly or failure, and step through evaluation to determine severity and notification.
