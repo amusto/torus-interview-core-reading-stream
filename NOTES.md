@@ -26,10 +26,10 @@ I directed each change and decided what to include. Session transcripts are in `
 
 ## Before submitting to Torus
 
-- [ ] Confirm the Tier 1 implementation meets the exercise contract.
-- [ ] Verify tests, sample output, and commit history.
-- [ ] Review these working notes and incorporate relevant decisions into the submission's `NOTES.md`. Check the AI transcript and configuration if applicable.
-- [ ] Verify the repository URL, exact commit SHA, and reviewer access before replying to Liz.
+- [x] Confirm the Tier 1 implementation meets the exercise contract.
+- [x] Verify tests, sample output, and commit history.
+- [x] Review these working notes and incorporate relevant decisions into the submission's `NOTES.md`. Check the AI transcript and configuration if applicable.
+- [x] Verify the repository URL, exact commit SHA, and reviewer access before replying to Liz.
 
 ---
 
