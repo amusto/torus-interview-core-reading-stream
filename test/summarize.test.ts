@@ -100,6 +100,12 @@ test('drops a reading more than maxLatenessMs behind the newest for its device',
   assert.deepEqual(out, [{ deviceId: 'a', windowStart: 0, count: 1, min: 1, max: 1, avg: 1 }]);
 });
 
+test('an accepted late reading does not move the newest timestamp back', () => {
+  // 6 000 is accepted, but 10 000 is still the newest, so the cutoff stays at 5 000.
+  const out = summarize([r('a', 10_000, 1), r('a', 6_000, 3), r('a', 4_000, 100)], config);
+  assert.deepEqual(out, [{ deviceId: 'a', windowStart: 0, count: 2, min: 1, max: 3, avg: 2 }]);
+});
+
 test('lateness is measured per device', () => {
   const out = summarize([r('a', 100_000, 1), r('b', 1_000, 2)], config);
   assert.deepEqual(
