@@ -36,6 +36,12 @@ type DeviceState = {
  * invalid readings keeps their `seq`s until it sends a valid one.
  */
 export function createStream(config: Config): Stream {
+  const { push, end } = createInspectableStream(config);
+  return { push, end };
+}
+
+/** For tests only: `createStream` plus a count of the entries it is holding. */
+export function createInspectableStream(config: Config): Stream & { stateSize(): number } {
   const { windowMs, maxLatenessMs, validRange } = config;
   const devices = new Map<string, DeviceState>();
 
@@ -88,7 +94,13 @@ export function createStream(config: Config): Stream {
     return remaining;
   }
 
-  return { push, end };
+  function stateSize(): number {
+    let size = 0;
+    for (const { recentSeqs, windows } of devices.values()) size += recentSeqs.size + windows.size;
+    return size;
+  }
+
+  return { push, end, stateSize };
 }
 
 function addToWindow(windows: Map<number, WindowStats>, windowStart: number, value: number): void {
