@@ -16,7 +16,11 @@ I’ll preserve the input and the existing API, check the README for rules the t
 
 ## AI use
 
-I used ChatGPT to review the exercise requirements and explore a Tier 1 implementation. I plan to use Claude Code to review my work and help test it against the supplied cases. Before closing the Claude Code session, I’ll run `/export transcripts/claude-code.txt`, review the transcript, and remove anything private. I’ll commit the reviewed transcript and any agent configuration or prompt files I used, then summarize how I used each tool in `NOTES.md`.
+- **ChatGPT:** I used it to review the exercise requirements and explore a Tier 1 implementation before adding `summarize.ts`.
+- **Claude Code:** I used it mainly as a reviewer, and it made changes only when I asked. It checked `summarize` against an independent reference implementation (520 generated and random datasets, no mismatches) and proposed four tests for rules the supplied suite misses, each confirmed by introducing a matching bug. It also drafted `DEEPDIVE.md` and parts of this file, and made the commits at my direction (see the `Co-Authored-By` lines). It did not write `summarize.ts`.
+
+I directed each change and decided what to include. Session transcripts are in `transcripts/`.
+
 
 ---
 
