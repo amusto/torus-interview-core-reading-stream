@@ -1,0 +1,1216 @@
+ ▐▛███▛█   Claude Code v2.1.358
+▝▜██████▀  Opus 5.6 with medium effort · Claude Max
+ ▝▝   ▝▝   ~/…/torus-interview-core-reading-stream
+
+
+❯ This project is a coding exercise provided by Torus to evaluate me.           
+  Review this project as a new project and report back on your understanding.   
+                                                                                
+  Do not make any changes. Only report back.                                    
+
+⏺ I'll start with the layout, the docs, and your uncommitted changes.
+
+  Read 1 file, ran 4 shell commands (ctrl+o to expand)
+
+⏺ The output was cut off, so I'll read the remaining files.
+
+  Searched for 1 pattern, ran 2 shell commands (ctrl+o to expand)
+
+⏺ This is a starter scaffold for a roughly one-hour take-home: clean a messy
+  stream of sensor readings and summarize it per device. None of the core logic
+  exists yet. All 14 provided tests fail and npm start crashes, both because
+  summarize throws not implemented. I changed nothing.
+
+  What's there
+
+  It's TypeScript run directly by Node (22.18+ required, you have 24.8), with no
+  build step or runtime dependencies.
+
+  ┌──────────────────────────────────┬──────────────────────────────────────┐
+  │               File               │                State                 │
+  ├──────────────────────────────────┼──────────────────────────────────────┤
+  │ src/summarize.ts, src/gaps.ts,   │ Stubs for you to implement           │
+  │ src/stream.ts                    │                                      │
+  ├──────────────────────────────────┼──────────────────────────────────────┤
+  │ src/types.ts, src/config.ts,     │ Complete; Torus runs its own tests   │
+  │ src/index.ts                     │ against the exports in index.ts      │
+  ├──────────────────────────────────┼──────────────────────────────────────┤
+  │ src/cli.ts                       │ Complete; prints summaries as a      │
+  │                                  │ table                                │
+  ├──────────────────────────────────┼──────────────────────────────────────┤
+  │ scripts/generate.ts              │ Complete; generates repeatable messy │
+  │                                  │  data from a seed                    │
+  ├──────────────────────────────────┼──────────────────────────────────────┤
+  │ test/summarize.test.ts           │ Tier 1 tests only                    │
+  └──────────────────────────────────┴──────────────────────────────────────┘
+
+  The rules
+
+  Process readings in arrival order and drop any that are:
+  1. Invalid: not a finite number, or outside the inclusive range (-40 to 125 by
+     default).
+  2. Duplicate: same device and seq as any earlier arrival, even one that was
+     rejected.
+  3. Too late: more than 5s behind that device's newest accepted timestamp.
+
+  Applying these to sample.json keeps 818 of 851 readings: 6 invalid, 18
+  duplicates and 9 too late. Each of the 3 devices has 5 windows and one gap of
+  19–27s.
+
+  The work
+
+  - Tier 1: summarize returns count, min, max and average per device per window.
+    It's straightforward.
+  - Tier 2: detectGaps, plus createStream, which must match summarize with
+    bounded memory. You write the tests.
+  - Tier 3: add p95, or something you think matters more.
+
+  The README says a clean Tier 1 with good notes beats rushing everything.
+
+  Where the difficulty is
+
+  - Forgetting old seqs safely: a resend has the same ts as the original. Once
+    that ts is past the lateness cutoff, the resend is dropped as late anyway,
+    so its seq can be discarded.
+  - A hole in that bound: only accepted readings move the cutoff. A device
+    sending nothing but invalid values would accumulate seqs forever, so this
+    needs handling or an explicit note.
+  - Closing windows: a window is final once windowStart + windowMs <= 
+    newestAccepted - maxLatenessMs.
+  - Bad future timestamps: one valid value with a far-future ts makes that
+    device's later normal readings too late. The rules require this, so it
+    belongs in the notes.
+  - Untested Tier 1 rules: the provided tests don't cover a null followed by a
+    valid resend, leaving the input unmodified, or plain string sorting versus
+    localeCompare.
+
+  All three functions need the same accept/drop logic, so I'd share it.
+  Comparing createStream with summarize on generated data would make a strong
+  test.
+
+  Before you submit
+
+  - Uncommitted changes: you've added @types/node, a tsconfig.json setting and a
+    lockfile. They look like editor support, but the README asks you to explain
+    added dependencies in NOTES.md.
+  - Missing deliverables: you still need NOTES.md (about a page), small commits
+    as you go, and AI transcripts in transcripts/. Check the transcripts for
+    personal details first.
+  - Unrelated folder: .github/modernize/ comes from a VS Code Java migration
+    extension. Git ignores it, so it won't be submitted unless you force-add it.
+
+  I'd do Tier 1 first, then streaming, then gaps if time allows. You'll be asked
+  to explain your choices in the next interview, so the memory-bound reasoning
+  is worth knowing well.
+
+✻ Cogitated for 45s · done 10:49 AM
+
+❯ I plan on using you to review my work and do not want you to make any changes 
+  unless I specifically tell you to do so. Do you understand that?              
+
+⏺ Yes. I'll act as a reviewer only: I'll read your code, run tests and other
+  read-only checks, and report what I find, but I won't edit, create or delete
+  files, or commit anything, unless you specifically tell me to. If I think
+  something should change, I'll describe it and leave the decision to you.
+
+  A question like "how would you fix this?" gets an explanation, not an edit.
+
+✻ Crunched for 2s · done 10:52 AM
+
+※ recap: You're completing the Torus reading-stream take-home, with me as a read-only reviewer; I've reported on the project and changed nothing. Next, you implement summarize in src/summarize.ts, then ask me to review it. (turn off recaps in /config)
+
+❯ Review the notes.md file I just saved in the root.                            
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ The technical content is accurate, but this is a plan and checklist, not yet 
+  the NOTES.md Torus asked for. That's fine at this stage, since no code is
+  written yet.
+
+  What's good
+
+  - Lateness section (32–38): the exact-cutoff case, the accepted-only rule, the
+    per-device scope and the worked example are all correct. So is the Tier 2
+    window-closing rule. This is the strongest part, so keep it.
+  - Input and API section (9–13): it covers input mutation, which the supplied
+    tests don't check.
+  - Dependency note (42–44): it gives the explanation the README asks for.
+
+  Fix before submitting
+
+  1. The file's role is unclear. It's titled "working notes", and line 27 says
+     to fold it into "the submission's NOTES.md", but this is that file. Either
+     move the working notes elsewhere or rewrite this one at the end.
+  2. Required content is missing. The README asks for what you did, what you
+     skipped and why, your assumptions, and what you'd do next. Only "what you
+     did" has a start, and it's in the future tense.
+  3. Internal material would be visible to reviewers. That includes the "Before
+     submitting" checklist, the mention of Liz, and "#847" if that's your own
+     tracking number.
+  4. The ChatGPT transcript isn't covered. You say you used ChatGPT, but only
+     plan to commit the Claude Code transcript. The README asks for transcripts
+     of the AI sessions you used, so include that one too or say why it's
+     missing.
+
+  Smaller gaps
+
+  - Duplicate rule: line 5 mentions duplicates but not the subtle part: a
+    rejected reading still claims its seq, so a null followed by a valid resend
+    drops both. No supplied test covers this, so note it and add a test.
+  - Sorting: line 12 should say plain string comparison, not localeCompare.
+  - npm start: it only prints a table, so it can't confirm correctness by
+    itself. By my earlier check, the counts should total 818 across 15 windows.
+  - Dependency note: also mention the tsconfig.json change and the lockfile, and
+    that running the project still needs no install.
+
+  Suggested final structure
+
+  1. What I did
+  2. Key decisions (your lateness section, shortened, plus the duplicate rule)
+  3. Assumptions
+  4. What I skipped and why
+  5. What I'd do next
+  6. AI use
+  7. Dependency change
+
+  The file is already close to the one-page guideline, so removing the plan and
+  checklist will make room for the missing sections. I'd leave the rewrite until
+  the code is done, so the notes describe what you actually built.
+
+✻ Baked for 13s · done 10:57 AM
+
+※ recap: You're completing the Torus reading-stream take-home, with me reviewing only; I've just reviewed NOTES.md, and no solution code exists yet. Next, implement the Tier 1 summarize function in src/summarize.ts, then ask me to review it. (turn off recaps in /config)
+
+❯ Propose how you would name our feature branches for the tier 1 work.          
+  Do not make any changes or begin any work till I tell you to.                 
+
+⏺ I'd use one branch for all of Tier 1:
+
+  feat/tier-1-summarize
+
+  It names the tier and the function, so a reviewer can match it to the README
+  at a glance. Tier 1 is one small function, so splitting it across branches
+  would add overhead without making it clearer. The README says they read the
+  commit history, so I'd show your progress through small commits instead:
+
+  1. chore: add @types/node for editor type checking (package.json,
+     package-lock.json, tsconfig.json)
+  2. feat: implement summarize with validity, duplicate and lateness rules
+  3. test: cover null-then-resend, input immutability and plain string sort
+  4. docs: record Tier 1 decisions in NOTES.md
+
+  The same pattern extends to later work:
+  - feat/tier-2-streaming
+  - feat/tier-2-gaps
+  - feat/tier-3-p95
+
+  When you merge to main, avoid squashing, since that would collapse the commits
+  Torus wants to read. Also make sure the SHA you submit includes the merged
+  work.
+
+  I haven't created any branches or changed anything.
+
+✻ Cooked for 3s · done 11:01 AM
+
+❯ create the feat/tier-1-summarize branch                                       
+  Follow it with the chore you shared here in item 1 as a small commit. Include 
+  the NOTES.md file I created if you feel it's appropriate.                     
+  Do not proceed past that. Report back when it is done for me to review.       
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ The feat/tier-1-summarize branch is created and checked out, with one new
+  commit on it. Nothing has been pushed.
+
+  Commit 8873007: chore: add @types/node for editor type checking
+  - package.json: adds the @types/node dev dependency
+  - package-lock.json: new lockfile, containing only @types/node and its one
+    dependency, undici-types
+  - tsconfig.json: adds "types": ["node"]
+
+  I left NOTES.md out, so it's still untracked and unchanged. It currently holds
+  your private checklist and the mention of Liz, and Torus reads the commit
+  history, so those would stay visible even if you removed them later. It fits
+  better in the later docs: commit, once it's cleaned up.
+
+  Check the co-author line: the commit message ends with Co-Authored-By: Claude 
+  Opus 5.6. That fits Torus's request to see how you use AI, but if you don't
+  want it, I can amend the commit before you push.
+
+  To review it, run git show 8873007. I've stopped here and will wait for your
+  go-ahead.
+
+✻ Cogitated for 7s · done 11:04 AM
+
+※ recap: You're completing the Torus reading-stream take-home, currently Tier 1 on branch feat/tier-1-summarize, where the editor-typing chore is committed but unpushed. Next, review commit 8873007, including whether to keep its Claude co-author line, then tell me how to proceed. (turn off recaps in /config)
+
+❯ Added a console log in the summarize file on line 86. What's your preference  
+  as far as how we might log in files? I don't think a console log on its own   
+  is good enough.                                                               
+                                                                                
+  Report back, but do not make a change.                                        
+
+  Ran 2 shell commands (ctrl+o to expand)
+
+⏺ I'd keep logging out of summarize entirely and log in src/cli.ts instead. I
+  agree the current console.log isn't good enough, but a better logger in the
+  same place would have the same basic problem.
+
+  Why not in summarize
+
+  - It should only calculate. It takes readings and returns summaries. Torus's
+    tests and any other caller would get output they didn't ask for and can't
+    turn off.
+  - It pollutes stdout. That's where the CLI prints its results, so the log line
+    would break anything that pipes or parses them.
+  - The message isn't very useful. It says "Summarizing..." after the work is
+    done, and the caller already knows readings.length.
+
+  What I'd do
+
+  1. Log from the CLI, to stderr. console.error writes to stderr, so results
+  stay clean on stdout:
+
+  const summaries = summarize(readings, DEFAULT_CONFIG);
+  const accepted = summaries.reduce((n, w) => n + w.count, 0);
+  console.error(
+    `Read ${readings.length}, accepted ${accepted}, dropped ${readings.length -
+  accepted}, windows ${summaries.length}`,
+  );
+
+  For the sample, that gives Read 851, accepted 818, dropped 33, windows 15.
+  It's more useful and needs no change to summarize.
+
+  2. Don't add a logging library. Pino or Winston would be overkill here. In a
+  production service I'd use structured JSON logs with levels, and that's a good
+  line for "what I'd do next" in NOTES.md.
+
+  3. If you want drop reasons (invalid, duplicate, late), return them as data
+  rather than logging each one. An internal helper could count them while
+  summarize keeps its required signature. I'd treat that as optional, perhaps a
+  Tier 3 idea. Logging every dropped reading would get noisy on a long stream.
+
+  For temporary debugging, console.log is fine as long as it's removed before
+  you commit.
+
+  Current state
+
+  All 14 tests pass, and the output matches my earlier independent check: 818
+  accepted readings across 15 windows. package.json also has a new uncommitted
+  dev script (node --watch src/cli.ts). It's useful, but I'd commit it
+  separately from the summarize work.
+
+  My recommendation: remove line 86, and add the CLI summary line only if you
+  want that visibility. I haven't changed anything.
+
+✻ Cogitated for 15s · done 11:18 AM
+
+❯ Add a section under Development Dependency in Notes mentioning how I added    
+  the dev script under the package.json for my local development.               
+
+⏺ Bash([ -n "$(tail -c1 NOTES.md)" ] && echo >> NOTES.md
+      cat >> NOTES.md <<'EOF'…)
+  ⎿  In Tier 1, the cutoff determines which readings count. In Tier 2, a wi
+     ndow can be emitted once its device's cutoff reaches the end of the wi
+     ndow. No future accepted reading can belong to that window, so its agg
+     … +20 lines (ctrl+o to expand)
+  ⎿  Updated NOTES.md +6
+      42  ## Development dependency
+      43 
+      44  I added `@types/node` as a development dependency to give VS Co
+          de’s TypeScript checker type declarations for built-in Node.js
+          modules such as `node:url`. This resolves the editor warnings a
+          nd adds no runtime dependency.
+      45 +                                                               
+      46 +---                                                            
+      47 +                                                               
+      48 +## Local development script                                    
+      49 +                                                               
+      50 +I added a `dev` script to `package.json` (`node --watch src/cli
+         +.ts`) for my local development. `npm run dev` reruns the CLI ag
+         +ainst the sample data whenever a source file changes. It uses N
+         +ode's built-in watch mode, so it adds no dependency, and the ex
+         +isting `test`, `start`, and `generate` scripts are unchanged.  
+
+⏺ I added a "Local development script" section to NOTES.md, right after
+  "Development dependency":
+
+  ▎ I added a dev script to package.json (node --watch src/cli.ts) for my local 
+  ▎ development. npm run dev reruns the CLI against the sample data whenever a 
+  ▎ source file changes. It uses Node's built-in watch mode, so it adds no 
+  ▎ dependency, and the existing test, start, and generate scripts are 
+  ▎ unchanged.
+
+  I made it its own section with the same heading level and divider as the
+  others, since a script isn't a dependency. If you'd rather have it inside
+  "Development dependency", I can merge the two.
+
+  I didn't change anything else, and nothing is committed. NOTES.md is still
+  untracked, and your package.json and src/summarize.ts edits are still
+  uncommitted.
+✻ Brewed for 6s · done 11:20 AM
+
+❯ I made a minor change to your addition in the NOTES.md file.                  
+  commit the dev script as a separate small commit                              
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ The dev script is committed on its own as 83177ef: chore: add dev script to 
+  rerun the CLI on file changes. It contains only the one added line in
+  package.json, and nothing has been pushed.
+
+  I saw your NOTES.md edit, which folds the dev script paragraph into
+  "Development dependency". It reads fine, apart from an extra blank line
+  between the two paragraphs.
+
+  Still uncommitted:
+  - NOTES.md: I left it out for the same reason as before. It still has the
+    private checklist and the mention of Liz.
+  - src/summarize.ts: your Tier 1 implementation. Decide what to do with the
+    console.log on line 86 before committing it; I'd remove it.
+
+✻ Cogitated for 6s · done 11:23 AM
+
+❯ Review what we have committed so far and report back on whether you believe   
+  it satisfies the Tier 1 deliverable.                                          
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ No, what's committed doesn't satisfy Tier 1 yet, but your uncommitted code 
+  does. The two commits so far contain only tooling (@types/node and the dev
+  script). In the latest commit, src/summarize.ts is still the not implemented
+  stub, so submitting that SHA would fail every Tier 1 test.
+
+  Your uncommitted summarize.ts
+
+  I believe it meets the Tier 1 contract:
+  - Supplied tests: all 14 pass.
+  - Independent check: it matched a deliberately simple version I wrote from the
+    README rules in all 520 cases. They covered 20 generated datasets and 500
+    random ones with duplicates, invalid values, boundary values, late readings
+    and awkward device IDs.
+  - Rules the supplied tests miss: a null followed by a valid resend drops both,
+    the input isn't modified, and device IDs use plain string sorting.
+  - API: the export and signature are unchanged, and the console.log is gone.
+
+  One small quirk, not a blocker: floating-point rounding can put the average
+  just outside min/max. Three readings of 0.1 average to 0.10000000000000002,
+  slightly above the max of 0.1. The README doesn't ask for exact averages, so
+  I'd leave it and perhaps mention it in your notes.
+
+  What's left for Tier 1
+
+  1. Commit src/summarize.ts. This is the only thing blocking the deliverable
+     itself.
+  2. Add tests for the three rules above. The README doesn't require this for
+     Tier 1, but those behaviors are currently unprotected, and it shows you
+     looked beyond the supplied tests.
+  3. Finish and commit NOTES.md. The full submission needs it. It still has the
+     plan, the private checklist and the mention of Liz, and lacks assumptions,
+     what you skipped and next steps.
+
+  I didn't change anything in the repo. My check script is outside it, at
+  /private/tmp/claude-503/s/313784779502/scratchpad/check.ts.
+
+  Want me to commit src/summarize.ts by itself as feat: implement summarize with
+  validity, duplicate and lateness rules?
+
+✻ Worked for 20s · done 11:26 AM
+
+❯ Add the comment on the floating-point rounding issue in our notes under a new 
+  section called "Comments, Assumptions, and Details"                           
+
+⏺ Bash([ -n "$(tail -c1 NOTES.md)" ] && echo >> NOTES.md
+      cat >> NOTES.md <<'EOF'…)
+  ⎿  ## Development dependency
+
+     I added `@types/node` as a development dependency to give VS Code’s Ty
+     … +19 lines (ctrl+o to expand)
+  ⎿  Updated NOTES.md +6
+      45 
+      46 
+      47  I added a `dev` script to `package.json` (`node --watch src/cli
+          .ts`) for my local development. `npm run dev` reruns the CLI ag
+          ainst the sample data whenever a source file changes. It uses N
+          ode's built-in watch mode, so it adds no dependency, and the ex
+          isting `test`, `start`, and `generate` scripts are unchanged.
+      48 +                                                               
+      49 +---                                                            
+      50 +                                                               
+      51 +## Comments, Assumptions, and Details                          
+      52 +                                                               
+      53 +- **Floating-point rounding in averages.** `avg` is calculated 
+         +as `sum / count` using standard JavaScript numbers, so rounding
+         + can put it very slightly outside the window's `min` and `max`.
+         + For example, three readings of `0.1` average to `0.10000000000
+         +000002`, just above the `max` of `0.1`. I left this as is becau
+         +se the difference is negligible for sensor data and the README 
+         +doesn't require exact averages.                                
+
+⏺ I added the "Comments, Assumptions, and Details" section at the end of
+  NOTES.md, with the rounding issue as its first bullet:
+
+  ▎ Floating-point rounding in averages. avg is calculated as sum / count using 
+  ▎ standard JavaScript numbers, so rounding can put it very slightly outside 
+  ▎ the window's min and max. For example, three readings of 0.1 average to 
+  ▎ 0.10000000000000002, just above the max of 0.1. I left this as is because 
+  ▎ the difference is negligible for sensor data and the README doesn't require 
+  ▎ exact averages.
+
+  It's written in your voice, so check that the reasoning in the last sentence
+  matches your own view, since you may be asked about it in the interview.
+
+  I made it a bulleted list so you can add other assumptions there. Nothing is
+  committed: NOTES.md is still untracked, and src/summarize.ts is still waiting
+  for your go-ahead.
+
+✻ Worked for 6s · done 11:30 AM
+
+❯ commit src/summarize.ts as its own commit                                     
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ src/summarize.ts is committed on its own as b963cc1: feat: implement summarize
+  with validity, duplicate and lateness rules. All 14 tests passed just before
+  the commit, and nothing has been pushed.
+
+  The committed code now satisfies the Tier 1 deliverable. The branch has three
+  commits:
+  1. 8873007: @types/node for editor type checking
+  2. 83177ef: dev script
+  3. b963cc1: summarize implementation
+
+  Still open before you submit:
+  - Extra tests (optional): null followed by a valid resend, input left
+    unmodified, and plain string sorting.
+  - NOTES.md: still untracked. It needs the private checklist and the mention of
+    Liz removed, and the skipped work and next steps added.
+  - AI transcripts: export this session and your ChatGPT one to transcripts/,
+    and check both for private details before committing.
+
+✻ Sautéed for 7s · done 11:30 AM
+
+※ recap: You're completing the Torus reading-stream take-home; Tier 1's summarize is committed on feat/tier-1-summarize with all 14 tests passing, nothing pushed. Next, clean up NOTES.md for submission, removing the private checklist and adding skipped work and next steps.
+
+❯ Quick note - I'm fine leaving the private checklist in notes. It helps        
+  demonstrate my thought process.                                               
+
+⏺ Understood. The checklist stays, and I won't flag it again. It does show how
+  you worked through the exercise.
+
+  One line in it will read oddly to Torus, though: "incorporate relevant
+  decisions into the submission's NOTES.md", since this is that file. You could
+  reword it or just tick it off when you're done. I'm assuming you're fine with
+  the mention of Liz staying too, as it's part of the checklist.
+
+  That leaves the skipped work and next steps to add to NOTES.md, which are best
+  written once you decide how far to go on Tier 2. I haven't changed or
+  committed anything.
+
+✻ Crunched for 2s · done 11:34 AM
+
+❯ Expand on the extra tests you feel bring value.                               
+
+⏺ I'll check which ones earn their place by breaking copies of summarize outside
+  the repo and seeing what your current tests miss.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ I'd add four tests. Each one protects a README rule that the supplied tests
+  miss. To confirm that, I put four bugs into copies of summarize outside the
+  repo, one at a time. All 14 supplied tests still passed each time, while the
+  matching new test failed. Your real code passes all four.
+
+  These use the r helper and config already in test/summarize.test.ts, in order
+  of value:
+
+  1. A rejected reading still claims its seq
+
+  Catches recording seq only for accepted readings, an easy mistake that would
+  let the resend through.
+  test('a rejected reading still claims its seq, so a valid resend is dropped',
+  () => {
+    const out = summarize([r('a', 1_000, null, 7), r('a', 1_000, 5, 7), r('a',
+  2_000, 3)], config);
+    assert.deepEqual(out, [{ deviceId: 'a', windowStart: 0, count: 1, min: 3,
+  max: 3, avg: 3 }]);
+  });
+
+  2. An accepted late reading doesn't move the cutoff back
+
+  I hadn't mentioned this one before. It catches newestAcceptedTs = ts in place
+  of your Math.max. The reading at 4s is within 5s of the one at 6s, but 6s
+  behind the true newest.
+  test('an accepted late reading does not move the newest timestamp back', () =>
+  {
+    const out = summarize([r('a', 10_000, 1), r('a', 6_000, 3), r('a', 4_000,
+  100)], config);
+    assert.deepEqual(out, [{ deviceId: 'a', windowStart: 0, count: 2, min: 1,
+  max: 3, avg: 2 }]);
+  });
+
+  3. The input isn't modified
+
+  Catches sorting or editing the caller's array in place.
+  test('does not modify the input', () => {
+    const readings = [r('b', 2_000, 2), r('a', 3_000, null), r('a', 1_000, 1)];
+    const before = structuredClone(readings);
+    summarize(readings, config);
+    assert.deepEqual(readings, before);
+  });
+
+  4. Device IDs use plain string sorting
+
+  Catches localeCompare, which puts a before B.
+  test('deviceId sorts by plain string comparison', () => {
+    const out = summarize([r('a', 1_000, 1), r('dev-2', 1_000, 1), r('B', 1_000,
+  1), r('dev-10', 1_000, 1)], config);
+    assert.deepEqual(out.map((w) => w.deviceId), ['B', 'a', 'dev-10', 'dev-2']);
+  });
+
+  What I'd skip for now
+
+  - Rounding in averages: a test would lock in a quirk, not a requirement. Your
+    note is enough.
+  - Randomized comparison tests: these will be more useful in Tier 2, to check
+    createStream against summarize.
+
+  I'd add these to the existing test file as one commit: test: cover seq 
+  claiming, cutoff, input immutability and sort order. The first two also matter
+  for Tier 2, since streaming has to follow the same rules.
+
+  I haven't changed anything in the repo. Want me to add these four tests to
+  test/summarize.test.ts, or would you rather write them yourself?
+
+✻ Worked for 29s · done 11:35 AM
+
+❯ Expand on test number 2 and provide me details and the code to support.       
+
+⏺ Test 2 checks that a device's lateness cutoff only ever moves forward, even 
+  when an older reading is accepted.
+
+  The rule
+
+  The README says to drop a reading if its ts is more than maxLatenessMs behind
+  "the newest ts already accepted for the same device". Newest means the highest
+  timestamp, not the most recently accepted one. Those differ when readings
+  arrive out of order.
+
+  The code it protects
+
+  src/summarize.ts, lines 50-51:
+
+  if (ts < device.newestAcceptedTs - maxLatenessMs) continue;
+  device.newestAcceptedTs = Math.max(device.newestAcceptedTs, ts);
+
+  Math.max is what stops the cutoff from moving back. The easy mistake is:
+
+  device.newestAcceptedTs = ts; // wrong: an older accepted reading lowers the 
+  cutoff
+
+  Walkthrough
+
+  With maxLatenessMs at 5,000:
+
+  ┌─────────┬───────┬───────────────────────────┬───────────────────────────┐
+  │ Arrives │ Value │ Your code: cutoff before  │ Buggy code: cutoff before │
+  │         │       │         → result          │          → result         │
+  ├─────────┼───────┼───────────────────────────┼───────────────────────────┤
+  │ 10,000  │ 1     │ none → accepted           │ none → accepted           │
+  ├─────────┼───────┼───────────────────────────┼───────────────────────────┤
+  │ 6,000   │ 3     │ 5,000 → accepted          │ 5,000 → accepted          │
+  ├─────────┼───────┼───────────────────────────┼───────────────────────────┤
+  │ 4,000   │ 100   │ 5,000 → dropped           │ 1,000 → accepted          │
+  └─────────┴───────┴───────────────────────────┴───────────────────────────┘
+
+  After the second reading, your code keeps the newest at 10,000. The buggy
+  version lowers it to 6,000, which moves the cutoff to 1,000 and lets the third
+  reading in.
+
+  - Correct: count 2, min 1, max 3, avg 2
+  - Buggy: count 3, min 1, max 100, avg about 34.67
+
+  The value 100 is deliberate: it's within the valid range, so lateness is the
+  only reason to drop it, and it visibly skews the result if it gets through.
+
+  Why the supplied tests miss it
+
+  The closest one sends 10,000, then 6,000, then 5,000. The last reading is
+  exactly at the correct cutoff, so it's accepted by both versions. Another
+  sends 10,000 then 4,999, but has no accepted late reading in between to pull
+  the cutoff back.
+
+  The test
+
+  test('an accepted late reading does not move the newest timestamp back', () =>
+  {
+    // 6 000 is accepted, but 10 000 is still the newest, so the cutoff stays at
+  5 000.
+    const out = summarize([r('a', 10_000, 1), r('a', 6_000, 3), r('a', 4_000,
+  100)], config);
+    assert.deepEqual(out, [{ deviceId: 'a', windowStart: 0, count: 2, min: 1,
+  max: 3, avg: 2 }]);
+  });
+
+  I'd put it right after drops a reading more than maxLatenessMs behind the 
+  newest for its device, since it extends that case.
+
+  Why it matters for Tier 2
+
+  Streaming emits a window once the cutoff passes its end. If the cutoff could
+  move back, a reading could be accepted into a window that was already emitted,
+  giving a wrong or duplicate result. A cutoff that never moves back is what
+  makes it safe to close windows and forget old seqs, which is a useful point
+  for your interview.
+
+  I haven't changed anything in the repo.
+
+✻ Churned for 9s · done 11:38 AM
+
+❯ Create a new document on the root named DEEPDIVE.md                           
+
+⏺ Write(DEEPDIVE.md)  ⎿  Wrote 61 lines to DEEPDIVE.md
+      1 # Deep dive
+      2 
+      3 ## The lateness cutoff never moves back
+      4 
+      5 A device's lateness cutoff only ever moves forward, even when an
+        older reading is accepted.
+      6 
+      7 ### The rule
+      8 
+      9 The README says to drop a reading if its `ts` is more than `maxLa
+     … +53 lines (~3 KB) (ctrl+o to expand)
+
+⏺ I created DEEPDIVE.md in the root. You didn't say what should go in it, so I
+  assumed you wanted the explanation of test 2 we just went through. It covers:
+  - The README rule and the code that enforces it
+  - The easy mistake, with a walkthrough comparing both versions
+  - Why the supplied tests miss it, and a test that catches it
+  - Why it matters for streaming, including when old sequence numbers can be
+    forgotten
+
+  It sits under its own heading, "The lateness cutoff never moves back", so you
+  can add other topics alongside it.
+
+  The test shown in the document isn't in the repo yet. If you submit
+  DEEPDIVE.md, add the test to test/summarize.test.ts too, so the two match.
+
+  The file is uncommitted, and I changed nothing else. If you had different
+  content in mind, tell me and I'll replace it.
+
+✻ Worked for 13s · done 11:39 AM
+
+❯ Add these details that you just shared for me.                                
+
+⏺ Most of those details are already in DEEPDIVE.md, but I had left out two: the
+  second supplied test that comes close, and where the new test belongs. I'll
+  add those now.
+
+⏺ Bash(python3 - <<'EOF'
+      p='DEEPDIVE.md'…)
+  ⎿  ### The gap in the supplied tests
+
+     All 14 supplied tests still pass with the mistake in place. The closes
+     … +21 lines (ctrl+o to expand)
+  ⎿  Updated DEEPDIVE.md +3 -1
+      42 
+      43  ### The gap in the supplied tests
+      44 
+      45 -All 14 supplied tests still pass with the mistake in place. The
+         - closest one sends 10,000, then 6,000, then 5,000. The last rea
+         -ding is exactly at the correct cutoff, so both versions accept 
+         -it.                                                            
+      45 +All 14 supplied tests still pass with the mistake in place. The
+         + closest one sends 10,000, then 6,000, then 5,000. The last rea
+         +ding is exactly at the correct cutoff, so both versions accept 
+         +it. Another sends 10,000 and then 4,999, but has no accepted la
+         +te reading in between to pull the cutoff back.                 
+      46 
+      47  ### A test that catches it
+      48 
+     ...
+      56 
+      57  The value `100` is within the valid range, so lateness is the o
+          nly reason to drop it. It also visibly skews the result if it g
+          ets through.
+      58 
+      59 +This test belongs in `test/summarize.test.ts`, right after `dro
+         +ps a reading more than maxLatenessMs behind the newest for its 
+         +device`, since it extends that case.                           
+      60 +                                                               
+      61  ### Why it matters for streaming
+      62 
+      63  In Tier 2, a window is emitted once its device's cutoff reaches
+           the end of the window. If the cutoff could move back, a readin
+          g could be accepted into a window that had already been emitted
+          , giving a wrong or duplicate result. A cutoff that never moves
+           back makes it safe to close windows. It also makes it safe to
+          forget old sequence numbers: a resend has the same `ts` as the
+          original, so once that `ts` is behind the cutoff, the resend wo
+          uld be dropped as late anyway.
+
+⏺ DEEPDIVE.md is up to date. I also see that test/summarize.test.ts has changed,
+  and that wasn't me, so I'll take a quick look.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ DEEPDIVE.md now has everything from my explanation of test 2. The two details
+  I added are:
+  - Supplied tests: why the 10,000 then 4,999 test also misses the mistake.
+  - Placement: the new test belongs in test/summarize.test.ts, right after the
+    existing "too late" test.
+
+  Your test change looks good. You added test 1 (a rejected reading still claims
+  its seq), and all 15 tests pass. Two small points:
+  - The file no longer ends with a newline, which will show up in the diff.
+    Saving with a final newline fixes it.
+  - The cutoff test that DEEPDIVE.md describes (test 2) isn't in the file yet.
+    Add it before submitting so the document and the tests match.
+
+  Nothing is committed: test/summarize.test.ts is modified, and DEEPDIVE.md and
+  NOTES.md are untracked. I didn't touch your test file.
+
+✻ Crunched for 13s · done 11:40 AM
+
+❯ Make sure to provide a link to Deep Dive from our notes document under a new  
+  section called "References".                                                  
+
+⏺ Bash([ -n "$(tail -c1 NOTES.md)" ] && echo >> NOTES.md
+      cat >> NOTES.md <<'EOF'…)
+  ⎿  With five seconds of allowed lateness, a device whose newest accepted
+     timestamp is 12:00:10 has a cutoff of 12:00:05. A reading measured at
+     12:00:07 can still count if it passes the other checks. One measured a
+     … +21 lines (ctrl+o to expand)
+  ⎿  Updated NOTES.md +6
+      50 
+      51  ## Floating-point rounding in averages
+      52  - **Floating-point rounding in averages.** `avg` is calculated
+          as `sum / count` using standard JavaScript numbers, so rounding
+           can put it very slightly outside the window's `min` and `max`.
+           For example, three readings of `0.1` average to `0.10000000000
+          000002`, just above the `max` of `0.1`. I left this as is becau
+          se the difference is negligible for sensor data and the README
+          doesn't require exact averages.
+      53 +                                                               
+      54 +---                                                            
+      55 +                                                               
+      56 +## References                                                  
+      57 +                                                               
+      58 +- [Deep dive](DEEPDIVE.md): why a device's lateness cutoff neve
+         +r moves back, with a walkthrough and a test that protects it.  
+
+⏺ I added a "References" section at the end of NOTES.md, linking to the deep
+  dive:
+
+  ▎ - Deep dive (DEEPDIVE.md): why a device's lateness cutoff never moves back, 
+  ▎ with a walkthrough and a test that protects it.
+
+  The link is relative, so it will work on GitHub as long as both files are
+  committed together.
+
+  You've reorganized NOTES.md since I last edited it. I left your changes alone,
+  but noticed two formatting points:
+  - Heading levels: "Comments, Assumptions, and Details" is now an empty
+    section, because the lateness and rounding headings below it are at the same
+    level (##). Making those two ### would nest them under it.
+  - Repeated title: the rounding section has its title as both the heading and
+    the bold start of the bullet. You could drop the bold text and the bullet.
+
+  The link text mentions a test that protects the cutoff, and that test still
+  isn't in test/summarize.test.ts, so add it before you submit.
+
+  Nothing is committed. Want me to fix those two formatting points in NOTES.md?
+
+✻ Worked for 6s · done 11:40 AM
+
+※ recap: Torus take-home: Tier 1 summarize is committed, and we're polishing tests and notes. Next, add the cutoff test described in DEEPDIVE.md to test/summarize.test.ts. Waiting on you: whether I should fix heading levels and the repeated rounding title in NOTES.md.
+
+❯ I fixed those two formatting points. Review my changes, commit, and report    
+  back so I can review.                                                         
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ Your changes are sound and all 17 tests pass, so I'll commit them as they are,
+  with tests and docs separate.
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ I committed your changes as two commits. The working tree is clean and nothing
+  has been pushed.
+  - 5fa0a46: test: cover seq claiming, input immutability and sort order
+    (test/summarize.test.ts)
+  - 915cb77: docs: add working notes and lateness cutoff deep dive (NOTES.md and
+    DEEPDIVE.md)
+
+  Review
+
+  Tests: you added three of the four I suggested, and all 17 tests pass.
+
+  Notes: the heading levels are fixed, and the lateness and rounding sections
+  now sit under "Comments, Assumptions, and Details".
+
+  I committed everything exactly as you wrote it, so these are still open:
+  1. The cutoff test is missing. NOTES.md and DEEPDIVE.md both refer to it, but
+     it isn't in the test file. This is the one I'd fix first, since a reviewer
+     may look for it.
+  2. Leftover title text in NOTES.md, line 52. It reads "Floating-point rounding
+     in averages avg is calculated as...". Delete the first four words so it
+     starts at avg.
+  3. The "AI use" section is out of date. It says you plan to use Claude Code to
+     review and test. In practice I also drafted the extra tests, DEEPDIVE.md
+     and parts of NOTES.md, and made the commits. Torus will see that in the
+     transcript, so the section should say so.
+  4. Cosmetic: the test file still has no final newline, and NOTES.md has an
+     extra blank line at line 36.
+
+  To review, run git show 5fa0a46 and git show 915cb77.
+
+  Want me to add the cutoff test to test/summarize.test.ts and commit it?
+
+✻ Churned for 14s · done 11:47 AM
+
+❯ yes, add the cutoff test and commit it                                        
+
+⏺ Bash(python3 - <<'EOF'
+      p='test/summarize.test.ts'…)
+  ⎿  diff --git a/test/summarize.test.ts b/test/summarize.test.ts
+     index 03f53a3..c23b883 100644
+     --- a/test/summarize.test.ts
+     … +23 lines (ctrl+o to expand)
+  ⎿  Updated test/summarize.test.ts +6
+      100    assert.deepEqual(out, [{ deviceId: 'a', windowStart: 0, coun
+           t: 1, min: 1, max: 1, avg: 1 }]);
+      101  });
+      102 
+      103 +test('an accepted late reading does not move the newest timest
+          +amp back', () => {                                            
+      104 +  // 6 000 is accepted, but 10 000 is still the newest, so the
+          + cutoff stays at 5 000.                                       
+      105 +  const out = summarize([r('a', 10_000, 1), r('a', 6_000, 3), 
+          +r('a', 4_000, 100)], config);                                 
+      106 +  assert.deepEqual(out, [{ deviceId: 'a', windowStart: 0, coun
+          +t: 2, min: 1, max: 3, avg: 2 }]);                             
+      107 +});                                                           
+      108 +                                                              
+      109  test('lateness is measured per device', () => {
+      110    const out = summarize([r('a', 100_000, 1), r('b', 1_000, 2)]
+           , config);
+      111    assert.deepEqual(
+
+⏺ The cutoff test is added and committed as 4971600: test: cover the lateness 
+  cutoff never moving back. All 18 tests pass, the working tree is clean, and
+  nothing has been pushed.
+
+  It sits right after the existing "too late" test, where DEEPDIVE.md says it
+  belongs, so the notes, the deep dive and the tests now agree. To review it,
+  run git show 4971600.
+
+  The Tier 1 code and tests are complete. What's left is in NOTES.md:
+  - AI use: update it to say what Claude Code actually did, including drafting
+    tests and docs and making commits.
+  - Line 52: delete the leftover "Floating-point rounding in averages" before
+    avg.
+  - Skipped work and next steps: add these once you decide how far to go on
+    Tier 2.
+
+  The transcripts come last, just before you submit.
+
+✻ Baked for 9s · done 11:47 AM
+
+❯ Provide me with the context you'd use to update the AI use section in         
+  NOTES.md. Do not make any changes. Only share it with me first.               
+
+⏺ Here's the replacement I'd suggest, written in your voice:
+
+  ## AI use
+
+  I used two AI tools and made the final decisions on what went in.
+
+  - **ChatGPT:** I used it to review the exercise requirements and explore a
+  Tier 1 implementation. [Say how much of `summarize.ts` came from it.]
+  - **Claude Code:** I used it mainly as a reviewer, and told it not to change
+  anything unless I asked. It:
+    - explained the project and reviewed my notes and `summarize`
+  implementation. It didn't write `summarize.ts`.
+    - compared `summarize` with a simple reference version it wrote from the
+  README rules, across 520 generated and random datasets. The results matched.
+    - suggested four tests for rules the supplied tests miss, and showed that
+  each one catches a bug they don't. I added three, and it added the fourth at
+  my request.
+    - drafted `DEEPDIVE.md` and parts of this file: the `dev` script,
+  floating-point rounding, and References text.
+    - created the branch and made the commits at my direction. Those commits
+  have a `Co-Authored-By` line.
+
+  One example of how I used its feedback: I had added a `console.log` to
+  `summarize`, and removed it after we discussed why logging belongs in the CLI.
+
+  The session transcripts are in `transcripts/`.
+
+  Check before using it
+
+  1. Fill in the ChatGPT placeholder. I can't see that session. If ChatGPT
+     drafted some or all of summarize.ts, say so plainly. You'll be asked about
+     that code in the interview, and the transcript will show it anyway.
+  2. Confirm the console.log example. I know it was removed after our
+     discussion, but not that the discussion was why. Change or drop it if
+     that's wrong.
+  3. The last line isn't true yet. It depends on both transcripts being
+     exported, checked for private details and committed.
+  4. Update it if you go further. If I help with Tier 2, this section should
+     cover that too.
+
+  It's deliberately specific, since Torus said they'd like to see how you use
+  AI. For a shorter version, keep the two main bullets and cut the sub-list to
+  the tests, the drafted docs and the commits.
+
+  I haven't changed anything. Send me your edits or the ChatGPT detail, and tell
+  me when you want it added.
+
+✻ Worked for 8s · done 11:49 AM
+
+❯ Provide me a shorter, concise version drafted for the technical audience that 
+  will review.                                                                  
+  Do not make any changes. Only share it with me.                               
+
+⏺ ## AI use
+
+  - **ChatGPT:** reviewed the requirements and explored a Tier 1 approach.
+  [State how much of `summarize.ts` came from it.]
+  - **Claude Code:** acted mainly as a reviewer, making changes only when I
+  asked. It checked `summarize` against an independent reference implementation
+  (520 generated and random datasets, no mismatches) and proposed four tests for
+  rules the supplied suite misses, each confirmed by introducing a matching
+  bug. It also drafted `DEEPDIVE.md` and parts of this file, and made the
+  commits at my direction (see the `Co-Authored-By` lines). It did not write
+  `summarize.ts`.
+
+  I reviewed all AI output before it was committed. Transcripts are in
+  `transcripts/`.
+
+  Before you use it:
+  - Fill in the ChatGPT placeholder. For example: "I wrote summarize.ts myself
+    after discussing the approach" or "It drafted summarize.ts, which I reviewed
+    and edited", whichever is accurate.
+  - Confirm the review sentence. You asked me to commit the cutoff test in the
+    same step as adding it, so you saw the code beforehand in our discussion,
+    but not the final diff. Look over 4971600 if you haven't yet.
+  - Add the transcripts before submitting, or the last sentence won't be true.
+
+  I haven't changed anything.
+✻ Baked for 5s · done 11:50 AM
+
+❯ Provide me the AI use content, updated based on what you shared, and before   
+  you use it. Do not make the changes. Only share with me.                      
+
+⏺ ## AI use
+
+  - **ChatGPT:** I used it to review the exercise requirements and explore a
+  Tier 1 implementation before adding `summarize.ts`.
+  - **Claude Code:** I used it mainly as a reviewer, and it made changes only
+  when I asked. It checked `summarize` against an independent reference
+  implementation (520 generated and random datasets, no mismatches) and proposed
+  four tests for rules the supplied suite misses, each confirmed by introducing
+  a matching bug. It also drafted `DEEPDIVE.md` and parts of this file, and
+  made the commits at my direction (see the `Co-Authored-By` lines). It did not
+  write `summarize.ts`.
+
+  I directed each change and decided what to include. Session transcripts are in
+  `transcripts/`.
+
+  How I handled the three earlier points:
+  - ChatGPT: I removed the placeholder and used only what your notes already
+    say. If ChatGPT wrote any of the code in summarize.ts, add: "It drafted
+    parts of summarize.ts, which I reviewed and edited." Without that, a
+    reviewer could assume you wrote it all yourself.
+  - Review claim: I replaced "I reviewed all AI output before it was committed"
+    with "I directed each change and decided what to include", which this
+    session supports.
+  - Transcripts: the last sentence becomes true once you've committed both, so
+    do that before you submit.
+
+  I haven't changed anything. If the ChatGPT line is accurate as written, this
+  is ready to go in when you tell me.
+
+✻ Cogitated for 6s · done 11:52 AM
+
+※ recap: You're completing the Torus reading-stream exercise; Tier 1 is committed locally, and we're finalizing the AI use section. Next, confirm whether ChatGPT wrote any of src/summarize.ts, then approve the draft in this chat for NOTES.md.
+
+❯ Review the project README and other notes, and remind me what we need to run  
+  before we submit this tier 1 completion to the client.                        
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ The code is ready: all 18 tests pass and npm start runs cleanly. What's left
+  is finishing the notes, adding transcripts, and pushing. GitHub still has only
+  the initial commit.
+
+  1. Finish NOTES.md
+
+  Your AI use update is in the file but not committed. Before committing it:
+  - Add what you skipped and why, and what you'd do next. The README asks for
+    both. Cover at least gaps, streaming and p95.
+  - Fix the rounding paragraph. Delete the leftover "Floating-point rounding in
+    averages" before avg.
+  - Update the plan and checklist. The plan is still in the future tense, and
+    the boxes are unticked.
+
+  git add NOTES.md
+  git commit -m "docs: update AI use, skipped work and next steps"
+
+  2. Export the transcripts
+
+  Do this near the end, so it captures most of the session. In Claude Code, run:
+  /export transcripts/claude-code.txt
+  Save the ChatGPT conversation as something like transcripts/chatgpt.md. Then
+  search both for private details, and read them through as well:
+  grep -rnE "/Users/|@gmail|Liz" transcripts/
+  git add transcripts
+  git commit -m "docs: add AI session transcripts"
+
+  3. Merge and push
+
+  npm test
+  git switch main
+  git merge --ff-only feat/tier-1-summarize
+  git push origin main
+  This keeps your individual commits, which Torus reads. Don't open a pull
+  request on Torus's original repo.
+
+  4. Check a fresh copy
+
+  This confirms that what you pushed works without an install:
+  git clone https://github.com/amusto/torus-interview-core-reading-stream
+  /tmp/torus-check
+  cd /tmp/torus-check && npm test && npm start
+  git rev-parse HEAD
+
+  5. Send it
+
+  - Confirm your repo was made with Use this template, not forked.
+  - If it's private, invite the GitHub account Torus gave you.
+  - Reply to Liz with the repo URL and the SHA from step 4.
+
+  I haven't changed anything. The next thing to write is the skipped work and
+  next steps, and I can draft that for you to review if you'd like.
+
+✻ Brewed for 13s · done 11:56 AM
+
+※ recap: The goal is submitting your Torus Tier 1 exercise; code and tests are finished, and final submission prep is underway. Next, add what you skipped and what you'd do next to NOTES.md, then commit it.
+
+❯ I want to work on tier 2 items next. Do you suggest that we create the        
+  transcripts and close-out steps after that or before it for the tier 1 work?  
+  Only report back. Do not do any work until I tell you to.                     
+
+⏺ Split it: close out the Tier 1 code and export its transcript now, and leave 
+  the final submission steps until after Tier 2. You're only submitting once,
+  but this gives you a finished Tier 1 to fall back on if Tier 2 runs long.
+
+  Before Tier 2
+
+  1. Commit your NOTES.md update, with the small rounding paragraph fix.
+  2. Export this session to transcripts/claude-code-1.txt, and save the ChatGPT
+     conversation too. A long session may get condensed, and two shorter
+     transcripts are easier to check for private details. The README for that
+     folder allows one file per session.
+  3. Merge feat/tier-1-summarize into main and push. Pushing doesn't submit
+     anything, since Torus reviews the SHA you send. If the repo is public,
+     check the transcripts before you push them.
+  4. Create a Tier 2 branch from main.
+
+  After Tier 2
+
+  1. Write the skipped work and next steps in NOTES.md, because Tier 2 decides
+     what goes there.
+  2. Update the AI use section to cover Tier 2.
+  3. Export the Tier 2 session to transcripts/claude-code-2.txt.
+  4. Merge, push, check a fresh clone, and send the URL and SHA.
+
+  For Tier 2 itself
+
+  - Start with streaming. I'd use feat/tier-2-streaming, then feat/tier-2-gaps
+    if time allows. The README calls streaming the hardest part and says one
+    task done well beats both done thinly.
+  - Share the accept/drop rules first. summarize, createStream and detectGaps
+    all need them, so I'd start with a small refactor of summarize, which your
+    18 tests now protect.
+  - Decide who writes the code. So far you've written the implementation and
+    I've reviewed it. Keeping that split makes the interview easier, since
+    you'll be explaining the streaming design yourself.
+  - If you start a new session, repeat your "no changes unless I say so" rule,
+    since it may not carry over.
+
+  I haven't done any work. Do you want me to commit your NOTES.md update as it
+  is, or will you fix the rounding paragraph first?
+
+✻ Worked for 10s · done 12:01 PM
+
+❯ Leave the rounding paragraph as-is and commit the NOTES.md update             
+
+  Ran 1 shell command (ctrl+o to expand)
+
+⏺ The NOTES.md update is committed as ad7c1f7: docs: update AI use section in 
+  notes. It contains only the AI use section, and the rounding paragraph is
+  unchanged. The working tree is clean, and nothing has been pushed.
+
+  Next steps before Tier 2:
+  1. You: run /export transcripts/claude-code-1.txt and save your ChatGPT
+     conversation in transcripts/. I can then check both for private details
+     before they're committed.
+  2. Me, when you say so: commit the transcripts, merge feat/tier-1-summarize
+     into main, push, and create feat/tier-2-streaming.
+
+  I'll wait for your go-ahead.
+
+✻ Crunched for 5s · done 12:03 PM
+
+❯ Review the README and other supporting notes regarding how we might run the   
+  generate script. Was this relevant for Tier 1 work or only for Tier 2 work?   
+
+⏺ It's relevant to both tiers but required for neither. The README lists it
+  under "Getting started" as a way to get "more data", and doesn't tie it to a
+  tier. It will be much more useful in Tier 2.
+
+  How to run it
+
+  node scripts/generate.ts --seed 7 --devices 5 --minutes 10 > data/big.json
+  node src/cli.ts data/big.json
+  - Options: the defaults are seed 1, 3 devices and 5 minutes. The same options
+    always produce the same data.
+  - Git: generated files in data/ are ignored, so they won't be committed.
+  - Use node, not npm run generate, when saving to a file. npm prints its own
+    header lines into the output, which makes the JSON invalid. npm run --silent
+    generate -- --seed 7 also works.
+
+  Tier 1
+
+  It was optional, and you've already benefited from it: 20 of the 520 datasets
+  in my independent check came from this generator. You don't need to run it
+  again for Tier 1.
+
+  Tier 2
+
+  - Streaming results: run many seeds through both createStream and summarize
+    and check that they match.
+  - Bounded memory: generate a long run, such as --minutes 600, and check that
+    the stored state levels off instead of growing.
+  - Gaps: each device goes silent once for 15-30 seconds, which is over the
+    10-second gap limit, so every device should have at least one gap.
+
+  Your tests can import generate() directly from scripts/generate.ts, so they
+  don't need a data file.
+
+  What it doesn't cover
+
+  You'd still need handwritten tests for these:
+  - A resend with a different value, such as null followed by a valid reading.
+    Generated resends are always exact copies.
+  - A device that sends only invalid readings, which is the case that could
+    break the memory bound.
+  - Exact boundaries, such as a reading exactly at the lateness cutoff or a gap
+    of exactly gapMs.
+
+  I haven't run or changed anything.
+
+✻ Churned for 9s · done 12:04 PM
