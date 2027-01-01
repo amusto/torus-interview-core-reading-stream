@@ -1,3 +1,4 @@
+import { acceptedByDevice } from './accept.ts';
 import type { Config, Reading, WindowSummary } from './types.ts';
 
 type WindowStats = {
@@ -7,71 +8,33 @@ type WindowStats = {
   sum: number;
 };
 
-type DeviceState = {
-  seenSequences: Set<number>;
-  newestAcceptedTs: number;
-  windows: Map<number, WindowStats>;
-};
-
-
 /**
  * Tier 1. Clean `readings` (given in arrival order) and summarize each
  * device's accepted readings per window. See "Rules" in the README.
  */
 export function summarize(readings: Reading[], config: Config): WindowSummary[] {
-
-  const devices = new Map<string, DeviceState>();
-  const { windowMs, maxLatenessMs, validRange } = config;
-
-  for (const { deviceId, ts, seq, value } of readings) {
-    let device = devices.get(deviceId);
-    if (device === undefined) {
-      device = {
-        seenSequences: new Set(),
-        newestAcceptedTs: Number.NEGATIVE_INFINITY,
-        windows: new Map(),
-      };
-      devices.set(deviceId, device);
-    }
-
-    if (device.seenSequences.has(seq)) continue;
-    // The first arrival claims its sequence number even if rejected.
-    device.seenSequences.add(seq);
-
-    if (
-      value === null ||
-      !Number.isFinite(value) ||
-      value < validRange.min ||
-      value > validRange.max
-    ) {
-      continue;
-    }
-
-    if (ts < device.newestAcceptedTs - maxLatenessMs) continue;
-    device.newestAcceptedTs = Math.max(device.newestAcceptedTs, ts);
-
-    const windowStart = Math.floor(ts / windowMs) * windowMs;
-    const stats = device.windows.get(windowStart);
-
-    if (stats === undefined) {
-      device.windows.set(windowStart, {
-        count: 1,
-        min: value,
-        max: value,
-        sum: value,
-      });
-      continue;
-    }
-
-    stats.count += 1;
-    stats.min = Math.min(stats.min, value);
-    stats.max = Math.max(stats.max, value);
-    stats.sum += value;
-  }
-
+  const { windowMs } = config;
   const summaries: WindowSummary[] = [];
-  for (const [deviceId, device] of devices) {
-    for (const [windowStart, stats] of device.windows) {
+
+  for (const [deviceId, accepted] of acceptedByDevice(readings, config)) {
+    const windows = new Map<number, WindowStats>();
+
+    for (const { ts, value } of accepted) {
+      const windowStart = Math.floor(ts / windowMs) * windowMs;
+      const stats = windows.get(windowStart);
+
+      if (stats === undefined) {
+        windows.set(windowStart, { count: 1, min: value, max: value, sum: value });
+        continue;
+      }
+
+      stats.count += 1;
+      stats.min = Math.min(stats.min, value);
+      stats.max = Math.max(stats.max, value);
+      stats.sum += value;
+    }
+
+    for (const [windowStart, stats] of windows) {
       summaries.push({
         deviceId,
         windowStart,

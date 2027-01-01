@@ -10,18 +10,29 @@ The README says to drop a reading if its `ts` is more than `maxLatenessMs` behin
 
 ### The code
 
-In `summarize` (`src/summarize.ts`):
+In `acceptedByDevice` (`src/accept.ts`), which `summarize` and `detectGaps` both use:
 
 ```ts
-if (ts < device.newestAcceptedTs - maxLatenessMs) continue;
-device.newestAcceptedTs = Math.max(device.newestAcceptedTs, ts);
+if (ts < device.newestTs - maxLatenessMs) continue;
+device.newestTs = Math.max(device.newestTs, ts);
 ```
 
 `Math.max` stops the cutoff from moving back. The easy mistake is:
 
 ```ts
-device.newestAcceptedTs = ts; // wrong: an older accepted reading lowers the cutoff
+device.newestTs = ts; // wrong: an older accepted reading lowers the cutoff
 ```
+
+### Where the rule is applied
+
+The limit, `maxLatenessMs`, is set in `Config`, with a default in `src/config.ts`. The check is in two places:
+
+| Used by | File | Also uses the cutoff to |
+|---|---|---|
+| `summarize` and `detectGaps` | `src/accept.ts` | |
+| `createStream` | `src/stream.ts` | Close windows and forget old sequence numbers |
+
+`createStream` has its own version because it handles one reading at a time and can't keep every sequence number. Keeping it separate also makes `summarize` an independent check on its results.
 
 ### Walkthrough
 
