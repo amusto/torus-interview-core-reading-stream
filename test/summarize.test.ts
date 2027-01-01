@@ -124,3 +124,20 @@ test('runs on the sample data', () => {
     assert.ok(w.min >= config.validRange.min && w.max <= config.validRange.max);
   }
 });
+
+test('a rejected reading still claims its seq, so a valid resend is dropped', () => {
+  const out = summarize([r('a', 1_000, null, 7), r('a', 1_000, 5, 7), r('a', 2_000, 3)], config);
+  assert.deepEqual(out, [{ deviceId: 'a', windowStart: 0, count: 1, min: 3, max: 3, avg: 3 }]);
+});
+
+test('does not modify the input', () => {
+  const readings = [r('b', 2_000, 2), r('a', 3_000, null), r('a', 1_000, 1)];
+  const before = structuredClone(readings);
+  summarize(readings, config);
+  assert.deepEqual(readings, before);
+});
+
+test('deviceId sorts by plain string comparison', () => {
+  const out = summarize([r('a', 1_000, 1), r('dev-2', 1_000, 1), r('B', 1_000, 1), r('dev-10', 1_000, 1)], config);
+  assert.deepEqual(out.map((w) => w.deviceId), ['B', 'a', 'dev-10', 'dev-2']);
+});
