@@ -16,8 +16,11 @@ I’ll preserve the input and the existing API, check the README for rules the t
 
 ## AI use
 
-- **ChatGPT:** I used it to review the exercise requirements and explore a Tier 1 implementation before adding `summarize.ts`.
-- **Claude Code:** I used it mainly as a reviewer, and it made changes only when I asked. It checked `summarize` against an independent reference implementation (520 generated and random datasets, no mismatches) and proposed four tests for rules the supplied suite misses, each confirmed by introducing a matching bug. It also drafted `DEEPDIVE.md` and parts of this file, and made the commits at my direction (see the `Co-Authored-By` lines). It did not write `summarize.ts`.
+- **ChatGPT:** I used it to review the exercise requirements and draft the original `summarize.ts`, which I committed with only formatting changes.
+- **Claude Code, Tier 1:** I used it mainly as a reviewer. It checked `summarize` against an independent reference implementation (520 generated and random datasets, no mismatches) and proposed four tests for rules the supplied suite misses, each confirmed by introducing a matching bug.
+- **Claude Code, Tier 2:** It wrote `createStream`, `detectGaps`, the tests for both, and the shared rules in `src/accept.ts`, and changed `summarize` to use them. I reviewed its proposals and code before it committed them.
+
+Claude Code also drafted the documents in `docs/` and parts of this file, and made the commits at my direction (see the `Co-Authored-By` lines).
 
 I directed each change and decided what to include. Session transcripts are in `transcripts/`.
 
@@ -59,5 +62,6 @@ Floating-point rounding in averages `avg` is calculated as `sum / count` using s
 
 ## References
 
-- [Deep dive](docs/DEEPDIVE.md): why a device's lateness cutoff never moves back, with a walkthrough and a test that protects it.
+- [Deep dive](docs/DEEPDIVE.md): My notes on areas I want to review. Eg; why a device's lateness cutoff never moves back, with a walkthrough and a test that protects it.
 - [Streaming](docs/STREAMING.md): when `createStream` closes a window, what bounds its memory, and the known limit.
+- [Questions](docs/QUESTIONS.md): whether the lateness limit should change, change while running, or be set in the environment.
