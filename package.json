@@ -8,6 +8,7 @@
   "scripts": {
     "test": "node --test \"test/**/*.test.ts\"",
     "start": "node src/cli.ts",
+    "dev": "node --watch src/cli.ts",
     "generate": "node scripts/generate.ts"
   },
   "devDependencies": {
