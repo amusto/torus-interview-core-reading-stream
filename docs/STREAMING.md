@@ -28,12 +28,12 @@ State per device:
 
 ## Measured
 
-Peak entries stored across 3 simulated devices (`scripts/generate.ts`, seed 1, default config):
+Peak entries stored (sequence numbers plus open windows) across 3 simulated devices (`scripts/generate.ts`, seed 1, default config):
 
 | Stream length | Readings | Peak entries |
 |---|---|---|
-| 10 minutes | 1,776 | 27 |
-| 100 minutes | 18,293 | 28 |
-| 1,000 minutes | 183,535 | 28 |
+| 10 minutes | 1,776 | 24 |
+| 100 minutes | 18,293 | 25 |
+| 1,000 minutes | 183,535 | 25 |
 
-These came from a one-off script that isn't in the repo.
+The memory test in `test/stream.test.ts` runs these three streams and checks that the peak stays at or below 36, or 12 entries per device.
